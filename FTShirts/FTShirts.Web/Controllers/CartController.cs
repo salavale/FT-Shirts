@@ -1,5 +1,6 @@
 ﻿using FTShirts.Web.Exceptions;
 using FTShirts.Web.Models.UserModels;
+using FTShirts.Web.Monitoring;
 using FTShirts.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,10 +12,12 @@ namespace FTShirts.Web.Controllers
     public class CartController : ControllerBase
     {
         private readonly ICartService _cartService;
+        private readonly FTShirtsMetrics _metrics;
 
-        public CartController(ICartService cartService)
+        public CartController(ICartService cartService, FTShirtsMetrics metrics)
         {
             _cartService = cartService;
+            _metrics = metrics;
         }
 
         [HttpGet]
@@ -32,6 +35,12 @@ namespace FTShirts.Web.Controllers
             try
             {
                 _cartService.AddItemToCartAsync(username ?? string.Empty, shirtId);
+
+                if (!string.IsNullOrEmpty(username))
+                {
+                    _metrics.RecordCartItemAdded();
+                }
+
                 return Ok();
             }
             catch (ArgumentOutOfRangeException ex)

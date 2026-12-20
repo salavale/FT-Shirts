@@ -1,4 +1,5 @@
 ﻿using FTShirts.Web.Models.UserModels.UserRequest;
+using FTShirts.Web.Monitoring;
 using FTShirts.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,16 +11,19 @@ namespace FTShirts.Web.Controllers
     public class UserController : ControllerBase
     {
         private readonly IUserService _userService;
+        private readonly FTShirtsMetrics _metrics;
 
-        public UserController(IUserService userService)
+        public UserController(IUserService userService, FTShirtsMetrics metrics)
         {
             _userService = userService;
+            _metrics = metrics;
         }
 
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LogRegRequest request)
         {
             bool loginSuccess = await _userService.ValidateLoginAsync(request);
+            _metrics.RecordLogin(loginSuccess);
 
             if (loginSuccess)
             {
@@ -33,6 +37,7 @@ namespace FTShirts.Web.Controllers
 
                 Response.Cookies.Append("UserLogged", request.Username, cookieOptions);
                 _userService.EnsureUserActive(request.Username);
+                _metrics.SetActiveUsers(_userService.GetActiveUsersCount());
                 return Ok();
             }
 
@@ -43,6 +48,7 @@ namespace FTShirts.Web.Controllers
         public IActionResult Logout()
         {
             _userService.LogOutUpdate(Request.Cookies["UserLogged"] ?? string.Empty);
+            _metrics.SetActiveUsers(_userService.GetActiveUsersCount());
             Response.Cookies.Delete("UserLogged");
             return Ok();
         }
@@ -51,6 +57,7 @@ namespace FTShirts.Web.Controllers
         public async Task<IActionResult> Register([FromBody] LogRegRequest newRequest)
         {
             bool success = await _userService.RegisterUserAsync(newRequest);
+            _metrics.RecordRegistration(success);
 
             if (!success)
             {
