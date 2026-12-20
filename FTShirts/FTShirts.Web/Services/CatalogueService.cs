@@ -19,19 +19,14 @@ namespace FTShirts.Web.Services
             _context = context;
         }
 
-        private List<CatalogueItem> LoadCatalogueItems()
+        public Task<List<CatalogueItem>> GetAllItemsAsync()
         {
             return _context.CatalogueItems
                 .Include(i => i.TShirt)
-                .ToList();
+                .ToListAsync();
         }
 
-        public IEnumerable<CatalogueItem> GetAllItemsAsync()
-        {
-            return LoadCatalogueItems();
-        }
-
-        public IEnumerable<CatalogueItem> SearchItemsAsync(string? team, bool? onlyOffer, IEnumerable<string>? tags, bool? memberLogged)
+        public Task<List<CatalogueItem>> SearchItemsAsync(string? team, bool? onlyOffer, IEnumerable<string>? tags, bool? memberLogged)
         {
             if (team != null && team.Trim().Length == 1)
             {
@@ -54,18 +49,18 @@ namespace FTShirts.Web.Services
                 query = query.WhereIf(!string.IsNullOrWhiteSpace(tag), item => item.Tags.Contains(tag));
             }
 
-            return query.ToListAsync().GetAwaiter().GetResult();
+            return query.ToListAsync();
         }
 
-        public CatalogueItem? GetItemByIdAsync(int id)
+        public async Task<CatalogueItem> GetItemByIdAsync(int id)
         {
             if (id <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(id), "Item ID must be greater than 0.");
             }
-            var item = _context.CatalogueItems
+            var item = await _context.CatalogueItems
                 .Include(i => i.TShirt)
-                .FirstOrDefault(i => i.ShirtId == id);
+                .FirstOrDefaultAsync(i => i.ShirtId == id);
 
             if (item == null)
             {
@@ -75,21 +70,31 @@ namespace FTShirts.Web.Services
             return item;
         }
 
-        public void AddItemAsync(AddShirtRequest request)
+        public async Task<CatalogueItem> AddItemAsync(AddShirtRequest request)
         {
-            int maxId = _context.Shirts.Any() ? _context.Shirts.Max(s => s.Id) : 0;
+            // Validate the "Sell shirt" form before saving
+            Shirt? shirt = request?.Shirt;
+            if (shirt == null || string.IsNullOrWhiteSpace(shirt.Team) || shirt.Team.Trim().Length < 2)
+                throw new InvalidShirtException("The team name must have at least 2 characters.");
+            if (shirt.Price <= 0 || shirt.Price > 10000)
+                throw new InvalidShirtException("The price must be greater than 0 and at most 10000.");
+            if (shirt.PNumber is < 0 or > 99)
+                throw new InvalidShirtException("The player number must be between 0 and 99.");
+
+            int maxId = await _context.Shirts.AnyAsync() ? await _context.Shirts.MaxAsync(s => s.Id) : 0;
             int newId = maxId + 1;
 
-            Shirt finalShirt = request.Shirt with { Id = newId, IsSecondHand = true };
+            Shirt finalShirt = shirt with { Id = newId, IsSecondHand = true };
 
-            var newItem = new CatalogueItem(shirt: finalShirt, offerType: Offer.No, tags: request.Tags)
+            var newItem = new CatalogueItem(shirt: finalShirt, offerType: Offer.No, tags: request!.Tags)
             {
                 ShirtId = newId
             };
 
             _context.Shirts.Add(finalShirt);
             _context.CatalogueItems.Add(newItem);
-            _context.SaveChanges();
+            await _context.SaveChangesAsync();
+            return newItem;
         }
     }
 }

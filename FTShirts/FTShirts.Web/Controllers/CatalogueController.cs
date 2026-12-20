@@ -22,19 +22,19 @@ namespace FTShirts.Web.Controllers
         }
 
         [HttpGet]
-        public ActionResult<IEnumerable<CatalogueItem>> Index()
+        public async Task<ActionResult<IEnumerable<CatalogueItem>>> Index()
         {
-            return Ok(_catalogueService.GetAllItemsAsync());
+            return Ok(await _catalogueService.GetAllItemsAsync());
         }
 
         [HttpGet("search")]
-        public ActionResult<IEnumerable<CatalogueItem>> Search([FromQuery] string? team, [FromQuery] bool? onlyOffer, [FromQuery] IEnumerable<string>? tags)
+        public async Task<ActionResult<IEnumerable<CatalogueItem>>> Search([FromQuery] string? team, [FromQuery] bool? onlyOffer, [FromQuery] IEnumerable<string>? tags)
         {
             bool memberLogged = !string.IsNullOrEmpty(Request.Cookies["UserLogged"]);
 
             try
             {
-                var results = _catalogueService.SearchItemsAsync(team, onlyOffer, tags, memberLogged);
+                var results = await _catalogueService.SearchItemsAsync(team, onlyOffer, tags, memberLogged);
                 return Ok(results);
             }
             catch (InvalidTeamSearchException ex)
@@ -49,11 +49,11 @@ namespace FTShirts.Web.Controllers
         }
 
         [HttpGet("{id}")]
-        public ActionResult<CatalogueItem> GetById(int id)
+        public async Task<ActionResult<CatalogueItem>> GetById(int id)
         {
             try
             {
-                var item = _catalogueService.GetItemByIdAsync(id);
+                var item = await _catalogueService.GetItemByIdAsync(id);
                 return Ok(item);
             }
             catch (ArgumentOutOfRangeException ex)
@@ -77,11 +77,23 @@ namespace FTShirts.Web.Controllers
         }
 
         [HttpPost]
-        public IActionResult AddItem([FromBody] AddShirtRequest request)
+        public async Task<IActionResult> AddItem([FromBody] AddShirtRequest request)
         {
-            _catalogueService.AddItemAsync(request);
-            _metrics.RecordShirtListed();
-            return Ok();
+            if (string.IsNullOrEmpty(Request.Cookies["UserLogged"]))
+            {
+                return Unauthorized(new { message = "You must be logged in to sell a shirt." });
+            }
+
+            try
+            {
+                var created = await _catalogueService.AddItemAsync(request);
+                _metrics.RecordShirtListed();
+                return CreatedAtAction(nameof(GetById), new { id = created.ShirtId }, created);
+            }
+            catch (InvalidShirtException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
     }
 }

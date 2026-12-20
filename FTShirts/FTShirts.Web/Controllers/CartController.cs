@@ -1,5 +1,4 @@
-﻿using FTShirts.Web.Exceptions;
-using FTShirts.Web.Models.UserModels;
+﻿using FTShirts.Web.Models.CartModels;
 using FTShirts.Web.Monitoring;
 using FTShirts.Web.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -20,47 +19,69 @@ namespace FTShirts.Web.Controllers
             _metrics = metrics;
         }
 
+        private string Username => Request.Cookies["UserLogged"] ?? string.Empty;
+
         [HttpGet]
-        public ActionResult<User> GetCart()
+        public async Task<ActionResult<CartSummary>> GetCart()
         {
-            string? username = Request.Cookies["UserLogged"];
-            return Ok(_cartService.GetCartForUserAsync(username ?? string.Empty));
+            return Ok(await _cartService.GetCartForUserAsync(Username));
         }
 
         [HttpPost("add/{shirtId}")]
-        public IActionResult AddToCart(int shirtId)
+        public async Task<IActionResult> AddToCart(int shirtId)
         {
-            string? username = Request.Cookies["UserLogged"];
+            var result = await _cartService.AddItemToCartAsync(Username, shirtId);
 
-            try
+            if (result == AddToCartResult.Added)
             {
-                _cartService.AddItemToCartAsync(username ?? string.Empty, shirtId);
-
-                if (!string.IsNullOrEmpty(username))
-                {
-                    _metrics.RecordCartItemAdded();
-                }
-
-                return Ok();
+                _metrics.RecordCartItemAdded();
             }
-            catch (ArgumentOutOfRangeException ex)
+
+            return result switch
             {
-                return BadRequest(new
-                {
-                    error = "InvalidShirtId",
-                    shirtId,
-                    message = ex.Message
-                });
-            }
-            catch (CatalogueItemNotFoundException ex)
-            {
-                return NotFound(new
+                AddToCartResult.Added => Ok(),
+                AddToCartResult.UserNotFound => Unauthorized(new { message = "You must be logged in." }),
+                AddToCartResult.ShirtNotFound => NotFound(new
                 {
                     error = "CatalogueItemNotFound",
-                    shirtId = ex.ShirtId,
-                    message = ex.Message
-                });
+                    shirtId,
+                    message = $"Couldn't find any item with ID: {shirtId}."
+                }),
+                _ => Conflict(new { message = "This shirt is already in another user's cart." })
+            };
+        }
+
+        [HttpDelete("{shirtId}")]
+        public async Task<IActionResult> RemoveFromCart(int shirtId)
+        {
+            if (string.IsNullOrEmpty(Username))
+            {
+                return Unauthorized(new { message = "You must be logged in." });
             }
+
+            if (!await _cartService.RemoveItemFromCartAsync(Username, shirtId))
+            {
+                return NotFound(new { message = "That shirt is not in your cart." });
+            }
+
+            return Ok(await _cartService.GetCartForUserAsync(Username));
+        }
+
+        [HttpPost("checkout")]
+        public async Task<IActionResult> Checkout()
+        {
+            var result = await _cartService.CheckoutAsync(Username);
+            if (result == null)
+            {
+                return Unauthorized(new { message = "You must be logged in." });
+            }
+
+            if (result.ItemCount == 0)
+            {
+                return BadRequest(new { message = "Your cart is empty." });
+            }
+
+            return Ok(result);
         }
     }
 }

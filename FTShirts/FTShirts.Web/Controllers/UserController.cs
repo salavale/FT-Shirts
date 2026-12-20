@@ -36,7 +36,7 @@ namespace FTShirts.Web.Controllers
                 };
 
                 Response.Cookies.Append("UserLogged", request.Username, cookieOptions);
-                _userService.EnsureUserActive(request.Username);
+                await _userService.EnsureUserActiveAsync(request.Username);
                 _metrics.SetActiveUsers(_userService.GetActiveUsersCount());
                 return Ok();
             }

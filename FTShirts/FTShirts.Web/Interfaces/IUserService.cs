@@ -6,7 +6,7 @@ namespace FTShirts.Web.Services
     {
         Task<bool> ValidateLoginAsync(LogRegRequest request);
         Task<bool> RegisterUserAsync(LogRegRequest request);
-        void EnsureUserActive(string username);
+        Task EnsureUserActiveAsync(string username);
         int GetActiveUsersCount();
 
         void LogOutUpdate(string username);

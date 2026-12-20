@@ -1,5 +1,7 @@
 ﻿using FTShirts.Web.Data;
+using FTShirts.Web.Exceptions;
 using FTShirts.Web.Models.CartModels;
+using FTShirts.Web.Models.CatalogueModels;
 using FTShirts.Web.Models.UserModels;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,54 +18,87 @@ namespace FTShirts.Web.Services
             _context = context;
         }
 
-        public User GetCartForUserAsync(string username)
+        private async Task<User?> LoadUserAsync(string username)
         {
             if (string.IsNullOrEmpty(username))
             {
-                return new User();
+                return null;
             }
 
-            var user = _context.Users
+            var user = await _context.Users
                 .Include(u => u.ShoppingCart)
                     .ThenInclude(c => c!.Items)
                         .ThenInclude(i => i.TShirt)
-                .FirstOrDefault(u => u.Username == username);
+                .FirstOrDefaultAsync(u => u.Username == username);
 
-            if (user == null)
+            if (user != null)
             {
-                return new User();
+                user.ShoppingCart ??= new ShoppingCart { Username = username };
             }
-
-            user.ShoppingCart ??= new ShoppingCart { Username = username };
             return user;
         }
 
-        public void AddItemToCartAsync(string username, int shirtId)
+        public async Task<CartSummary> GetCartForUserAsync(string username)
         {
-            if (string.IsNullOrEmpty(username))
-            {
-                return;
-            }
+            var user = await LoadUserAsync(username);
+            return user == null ? CartSummary.Empty : CartSummary.FromCart(username, user.ShoppingCart);
+        }
 
-            var user = _context.Users
-                .Include(u => u.ShoppingCart)
-                    .ThenInclude(c => c!.Items)
-                        .ThenInclude(i => i.TShirt)
-                .FirstOrDefault(u => u.Username == username);
-
+        public async Task<AddToCartResult> AddItemToCartAsync(string username, int shirtId)
+        {
+            var user = await LoadUserAsync(username);
             if (user == null)
             {
-                return;
+                return AddToCartResult.UserNotFound;
             }
 
-            user.ShoppingCart ??= new ShoppingCart { Username = username };
-
-            var itemToAdd = _catalogueService.GetItemByIdAsync(shirtId);
-            if (itemToAdd != null)
+            CatalogueItem itemToAdd;
+            try
             {
-                user.ShoppingCart.AddItem(itemToAdd);
-                _context.SaveChanges();
+                itemToAdd = await _catalogueService.GetItemByIdAsync(shirtId);
             }
+            catch (Exception ex) when (ex is CatalogueItemNotFoundException or ArgumentOutOfRangeException)
+            {
+                return AddToCartResult.ShirtNotFound;
+            }
+
+            // A catalogue item can only be in one cart: don't take it from another user's cart
+            bool reserved = await _context.Set<ShoppingCart>()
+                .AnyAsync(c => c.Username != username && c.Items.Any(i => i.ShirtId == shirtId));
+            if (reserved)
+            {
+                return AddToCartResult.ReservedByAnotherUser;
+            }
+
+            user.ShoppingCart.AddItem(itemToAdd);
+            await _context.SaveChangesAsync();
+            return AddToCartResult.Added;
+        }
+
+        public async Task<bool> RemoveItemFromCartAsync(string username, int shirtId)
+        {
+            var user = await LoadUserAsync(username);
+            if (user == null || !user.ShoppingCart.RemoveItem(shirtId))
+            {
+                return false;
+            }
+
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<CheckoutResult?> CheckoutAsync(string username)
+        {
+            var user = await LoadUserAsync(username);
+            if (user == null)
+            {
+                return null;
+            }
+
+            var result = new CheckoutResult(user.ShoppingCart.Items.Count, CartSummary.FromCart(username, user.ShoppingCart).Total);
+            user.ShoppingCart.Clear();
+            await _context.SaveChangesAsync();
+            return result;
         }
     }
 }
