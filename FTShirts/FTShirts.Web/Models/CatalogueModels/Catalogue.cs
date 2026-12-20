@@ -10,7 +10,8 @@ namespace FTShirts.Web.Models.CatalogueModels
         private readonly List<CatalogueItem> _items;
 
         //Void constructor
-        public Catalogue() {
+        public Catalogue()
+        {
             _items = new List<CatalogueItem>();
         }
         //Constructor with a CatalogueItem Ienumerable
