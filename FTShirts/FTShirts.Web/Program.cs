@@ -1,9 +1,13 @@
 using FTShirts.Web.Data;
+using FTShirts.Web.Monitoring;
 using FTShirts.Web.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Localization;
 using System.Globalization;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +38,30 @@ builder.Services.AddScoped<ICatalogueService, CatalogueService>();
 builder.Services.AddScoped<ICartService, CartService>();
 builder.Services.AddScoped<IUserService, UserService>();
 
+// Lab 3 - point 8: live metrics and health monitoring.
+// Metrics are collected with OpenTelemetry and exposed in Prometheus format at /metrics:
+//  - HTTP requests (count, duration, status codes, active requests)  -> performance
+//  - .NET runtime (GC, memory, thread pool, exceptions)                -> health of the process
+//  - Entity Framework Core and Npgsql (queries, connections)           -> database performance
+//  - Business metrics of the shop (logins, carts, shirts listed...)    -> FTShirtsMetrics
+builder.Services.AddSingleton<FTShirtsMetrics>();
+
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService(
+        serviceName: "FTShirts.Web",
+        serviceVersion: typeof(Program).Assembly.GetName().Version?.ToString()))
+    .WithMetrics(metrics => metrics
+        .AddAspNetCoreInstrumentation()
+        .AddRuntimeInstrumentation()
+        .AddMeter("Microsoft.EntityFrameworkCore")
+        .AddMeter("Npgsql")
+        .AddMeter(FTShirtsMetrics.MeterName)
+        .AddPrometheusExporter());
+
+// Health checks exposed at /health (everything, as JSON) and /health/live (only "the app is running").
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: new[] { "ready" });
+
 var app = builder.Build();
 
 // Lab 3 - point 6: Entity Framework migrations are applied automatically on startup.
@@ -60,5 +88,18 @@ app.UseCors("AllowFrontend");
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapPrometheusScrapingEndpoint("/metrics");
+
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = HealthResponseWriter.WriteJsonAsync
+});
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = _ => false,
+    ResponseWriter = HealthResponseWriter.WriteJsonAsync
+});
 
 await app.RunAsync();

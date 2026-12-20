@@ -1,6 +1,7 @@
 ﻿using FTShirts.Web.Models.CatalogueModels;
 using FTShirts.Web.Models.CatalogueModels.CatalogueRequest;
 using FTShirts.Web.Exceptions;
+using FTShirts.Web.Monitoring;
 using FTShirts.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,10 +13,12 @@ namespace FTShirts.Web.Controllers
     public class CatalogueController : ControllerBase
     {
         private readonly ICatalogueService _catalogueService;
+        private readonly FTShirtsMetrics _metrics;
 
-        public CatalogueController(ICatalogueService catalogueService)
+        public CatalogueController(ICatalogueService catalogueService, FTShirtsMetrics metrics)
         {
             _catalogueService = catalogueService;
+            _metrics = metrics;
         }
 
         [HttpGet]
@@ -77,6 +80,7 @@ namespace FTShirts.Web.Controllers
         public IActionResult AddItem([FromBody] AddShirtRequest request)
         {
             _catalogueService.AddItemAsync(request);
+            _metrics.RecordShirtListed();
             return Ok();
         }
     }
