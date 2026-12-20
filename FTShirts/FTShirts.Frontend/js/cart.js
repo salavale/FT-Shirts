@@ -7,6 +7,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 
+function createCartCell(text, className = "") {
+    const td = document.createElement("td");
+    if (className) td.className = className;
+    td.textContent = text ?? "";
+    return td;
+}
+
 function loadShoppingCart() {
     fetch(`${API_URL}/api/cart`, {
         credentials: 'include'
@@ -33,7 +40,7 @@ function loadShoppingCart() {
             if (emptyCartMessage) emptyCartMessage.style.display = "none";
             if (cartContent) cartContent.style.display = "block";
 
-            cartTableBody.innerHTML = "";
+            const fragment = document.createDocumentFragment();
 
             items.forEach(item => {
                 const tr = document.createElement("tr");
@@ -41,19 +48,35 @@ function loadShoppingCart() {
 
                 let details = `Size: ${item.size ?? "-"}`;
                 if (item.pName) {
-                    details += ` | Player: ${escapeHtml(item.pName)}`;
+                    details += ` | Player: ${item.pName}`;
                     if (item.pNumber) details += ` (${item.pNumber})`;
                 }
 
-                tr.innerHTML = `
-                    <td><strong>${escapeHtml(item.team)}</strong></td>
-                    <td>${details}</td>
-                    <td class="text-end">${price.toFixed(2)} €</td>
-                    <td class="text-end"><button class="btn btn-outline-danger btn-sm" onclick="removeFromCart(${item.shirtId})">Remove</button></td>
-                `;
+                const teamTd = document.createElement("td");
+                const strong = document.createElement("strong");
+                strong.textContent = item.team ?? "";
+                teamTd.appendChild(strong);
+                tr.appendChild(teamTd);
 
-                cartTableBody.appendChild(tr);
+                tr.appendChild(createCartCell(details));
+                tr.appendChild(createCartCell(`${price.toFixed(2)} €`, "text-end"));
+
+                const actionTd = document.createElement("td");
+                actionTd.className = "text-end";
+
+                const removeBtn = document.createElement("button");
+                removeBtn.type = "button";
+                removeBtn.className = "btn btn-outline-danger btn-sm";
+                removeBtn.textContent = "Remove";
+                removeBtn.addEventListener("click", () => removeFromCart(item.shirtId));
+
+                actionTd.appendChild(removeBtn);
+                tr.appendChild(actionTd);
+
+                fragment.appendChild(tr);
             });
+
+            cartTableBody.replaceChildren(fragment);
 
             if (cartTotal) {
                 cartTotal.textContent = Number(cart.total).toFixed(2);

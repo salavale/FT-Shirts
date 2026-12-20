@@ -1,4 +1,5 @@
 ﻿using FTShirts.Web.Models.UserModels.UserRequest;
+using FTShirts.Web.Models.UserModels.UserResponses;
 using FTShirts.Web.Monitoring;
 using FTShirts.Web.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -71,6 +72,25 @@ namespace FTShirts.Web.Controllers
         public IActionResult GetActiveCount()
         {
             return Ok(new { activeUsers = _userService.GetActiveUsersCount() });
+        }
+
+        [HttpGet("profile")]
+        public async Task<IActionResult> Profile()
+        {
+            var loggedUser = Request.Cookies["UserLogged"];
+            if (string.IsNullOrEmpty(loggedUser))
+            {
+                return Unauthorized(new { message = "User is not logged in." });
+            }
+
+            var profile = await _userService.GetProfileAsync(loggedUser);
+            if (profile == null)
+            {
+                Response.Cookies.Delete("UserLogged", new CookieOptions { Path = "/" });
+                return NotFound(new { message = "User not found." });
+            }
+
+            return Ok(profile);
         }
     }
 }

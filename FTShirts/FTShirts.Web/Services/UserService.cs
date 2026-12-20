@@ -2,6 +2,7 @@
 using FTShirts.Web.Models.CartModels;
 using FTShirts.Web.Models.UserModels;
 using FTShirts.Web.Models.UserModels.UserRequest;
+using FTShirts.Web.Models.UserModels.UserResponses;
 using Microsoft.EntityFrameworkCore;
 
 namespace FTShirts.Web.Services
@@ -82,6 +83,26 @@ namespace FTShirts.Web.Services
             {
                 return _activeUsernames.Count;
             }
+        }
+
+        public async Task<UserProfileResponse?> GetProfileAsync(string username)
+        {
+            if (string.IsNullOrWhiteSpace(username))
+            {
+                return null;
+            }
+
+            var user = await _context.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Username == username);
+
+            if (user == null)
+            {
+                return null;
+            }
+
+            bool isMember = user is Member;
+            return new UserProfileResponse(user.Username, isMember);
         }
     }
 }
