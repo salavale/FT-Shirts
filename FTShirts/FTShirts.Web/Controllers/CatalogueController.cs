@@ -48,14 +48,29 @@ namespace FTShirts.Web.Controllers
         [HttpGet("{id}")]
         public ActionResult<CatalogueItem> GetById(int id)
         {
-            var item = _catalogueService.GetItemByIdAsync(id);
-
-            if (item == null)
+            try
             {
-                return NotFound();
+                var item = _catalogueService.GetItemByIdAsync(id);
+                return Ok(item);
             }
-
-            return Ok(item);
+            catch (ArgumentOutOfRangeException ex)
+            {
+                return BadRequest(new
+                {
+                    error = "InvalidShirtId",
+                    shirtId = id,
+                    message = ex.Message
+                });
+            }
+            catch (CatalogueItemNotFoundException ex)
+            {
+                return NotFound(new
+                {
+                    error = "CatalogueItemNotFound",
+                    shirtId = ex.ShirtId,
+                    message = ex.Message
+                });
+            }
         }
 
         [HttpPost]

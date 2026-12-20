@@ -1,5 +1,6 @@
 ﻿using FTShirts.Web.Data;
 using FTShirts.Web.enums;
+using FTShirts.Web.Exceptions;
 using FTShirts.Web.Models.CartModels;
 using FTShirts.Web.Models.CatalogueModels;
 using FTShirts.Web.Models.UserModels;
@@ -41,11 +42,11 @@ namespace FTShirts.Tests.Unit
         }
 
         [Fact]
-        public void AddItemToCart_UnknownShirt_LeavesTheCartEmpty()
+        public void AddItemToCart_UnknownShirt_ThrowsAndLeavesTheCartEmpty()
         {
             SeedUserWithCart(_username, "secret");
 
-            _cartService.AddItemToCartAsync(_username, 99);
+            Assert.Throws<CatalogueItemNotFoundException>(() => _cartService.AddItemToCartAsync(_username, 99));
 
             var user = _cartService.GetCartForUserAsync(_username);
             Assert.Empty(user.ShoppingCart.Items);

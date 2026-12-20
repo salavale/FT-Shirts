@@ -1,5 +1,6 @@
 ﻿using FTShirts.Web.Data;
 using FTShirts.Web.enums;
+using FTShirts.Web.Exceptions;
 using FTShirts.Web.Models.CatalogueModels;
 using FTShirts.Web.Models.CatalogueModels.CatalogueRequest;
 using FTShirts.Web.Services;
@@ -33,7 +34,7 @@ namespace FTShirts.Tests.Unit
         }
 
         [Fact]
-        public void GetItemById_ReturnsTheItemOrNull()
+        public void GetItemById_ExistingId_ReturnsTheItem()
         {
             var seeded = SeedItem(2, "Boca Juniors", 40m, Offer.No, null, Array.Empty<string>());
 
@@ -41,7 +42,22 @@ namespace FTShirts.Tests.Unit
 
             Assert.NotNull(found);
             Assert.Equal("Boca Juniors", found.TShirt!.Team);
-            Assert.Null(_catalogueService.GetItemByIdAsync(-1));
+        }
+
+        [Fact]
+        public void GetItemById_UnknownId_ThrowsCatalogueItemNotFoundException()
+        {
+            var ex = Assert.Throws<CatalogueItemNotFoundException>(() => _catalogueService.GetItemByIdAsync(99));
+
+            Assert.Equal(99, ex.ShirtId);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public void GetItemById_NonPositiveId_ThrowsArgumentOutOfRangeException(int id)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => _catalogueService.GetItemByIdAsync(id));
         }
 
         [Fact]

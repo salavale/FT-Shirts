@@ -10,7 +10,8 @@ namespace FTShirts.Web.Models.CatalogueModels
         private readonly List<CatalogueItem> _items;
 
         //Void constructor
-        public Catalogue() {
+        public Catalogue()
+        {
             _items = new List<CatalogueItem>();
         }
         //Constructor with a CatalogueItem Ienumerable
@@ -23,7 +24,7 @@ namespace FTShirts.Web.Models.CatalogueModels
         {
             _items = new List<CatalogueItem>();
 
-            foreach (Shirt shirt in shirts) 
+            foreach (Shirt shirt in shirts)
             {
                 AddShirt(shirt);
             }
@@ -50,15 +51,15 @@ namespace FTShirts.Web.Models.CatalogueModels
             //if there is no shirt with Id=id
             return null;
         }
-        public void AddShirt(Shirt shirt) 
+        public void AddShirt(Shirt shirt)
         {
-            CatalogueItem item = new CatalogueItem( shirt, Offer.No);
+            CatalogueItem item = new CatalogueItem(shirt, Offer.No);
             _items.Add(item);
         }
-        public Shirt? GetShirt (int index) 
-        { 
+        public Shirt? GetShirt(int index)
+        {
             //if index if OOB we return null
-            if( index < 0 || index>= _items.Count)
+            if (index < 0 || index >= _items.Count)
             {
                 return null;
             }
@@ -73,7 +74,7 @@ namespace FTShirts.Web.Models.CatalogueModels
             //if there is no shirt with Id=id
             return null;
         }
-        public IEnumerator<CatalogueItem> GetEnumerator() 
+        public IEnumerator<CatalogueItem> GetEnumerator()
         {
             //like a pointer to the first element of _shirts
             return _items.GetEnumerator();

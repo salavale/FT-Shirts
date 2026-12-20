@@ -21,3 +21,8 @@ secrets.json
 
 # Appsettings local overrides
 appsettings.Development.json
+
+# Test results and code coverage reports
+[Tt]est[Rr]esults/
+*.coverage
+coverage*.xml

@@ -1,4 +1,5 @@
-﻿using FTShirts.Web.Models.UserModels;
+﻿using FTShirts.Web.Exceptions;
+using FTShirts.Web.Models.UserModels;
 using FTShirts.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -28,8 +29,29 @@ namespace FTShirts.Web.Controllers
         {
             string? username = Request.Cookies["UserLogged"];
 
-            _cartService.AddItemToCartAsync(username ?? string.Empty, shirtId);
-            return Ok();
+            try
+            {
+                _cartService.AddItemToCartAsync(username ?? string.Empty, shirtId);
+                return Ok();
+            }
+            catch (ArgumentOutOfRangeException ex)
+            {
+                return BadRequest(new
+                {
+                    error = "InvalidShirtId",
+                    shirtId,
+                    message = ex.Message
+                });
+            }
+            catch (CatalogueItemNotFoundException ex)
+            {
+                return NotFound(new
+                {
+                    error = "CatalogueItemNotFound",
+                    shirtId = ex.ShirtId,
+                    message = ex.Message
+                });
+            }
         }
     }
 }

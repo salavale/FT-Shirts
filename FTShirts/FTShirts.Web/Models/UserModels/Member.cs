@@ -12,7 +12,7 @@ namespace FTShirts.Web.Models.UserModels
         //Override the User GetPrice so if an item have OnlyMember Offer, shows the correct price.
         public override decimal GetPrice(CatalogueItem item)
         {
-            if (item.OfferType == Offer.MemberOnly) 
+            if (item.OfferType == Offer.MemberOnly)
             {
                 return item.MemberFinalPrice;
             }
