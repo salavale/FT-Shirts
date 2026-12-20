@@ -8,7 +8,7 @@ namespace FTShirts.Web.Models.CatalogueModels
         {
             return catalogue.Where(item => item.OfferType == Offer.Yes);
         }
-    
+
         public static IEnumerable<CatalogueItem> GetItemsOnSaleForMembers(this IEnumerable<CatalogueItem> catalogue)
         {
             return catalogue.Where(item => item.OfferType == Offer.Yes || item.OfferType == Offer.MemberOnly);
@@ -35,7 +35,7 @@ namespace FTShirts.Web.Models.CatalogueModels
             {
                 if (!string.IsNullOrWhiteSpace(tag))
                 {
-                    catalogue = catalogue.Where(item => item.Tags.Contains(tag  ));
+                    catalogue = catalogue.Where(item => item.Tags.Contains(tag));
                 }
             }
 

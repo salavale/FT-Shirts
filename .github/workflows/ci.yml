@@ -1,0 +1,154 @@
+# Continuous Integration for FT-Shirts (Lab 3 - point 7).
+#
+# Runs on every pull request to main (and on every push to main).
+# Gates that must pass before a PR can be merged:
+#   1. "Code style"      -> the C# code follows .editorconfig (dotnet format)
+#   2. "Build and tests" -> the solution builds, all unit + integration tests pass
+#                           and line coverage is not below MIN_LINE_COVERAGE
+#
+# To make them mandatory, mark both checks as "required" in
+# GitHub -> Settings -> Branches (or Rules -> Rulesets) for the main branch.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # Minimum line coverage (%) required for the build to pass.
+  # Raise it to 80 once Lab 3 - point 5 (80% coverage) is done.
+  MIN_LINE_COVERAGE: '0'
+
+jobs:
+  code-style:
+    name: Code style
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: FTShirts
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Check formatting (dotnet format)
+        run: |
+          dotnet format whitespace . --folder --verify-no-changes --verbosity detailed \
+            --exclude FTShirts.Web/Migrations \
+          || { echo "::error::Code style check failed. Run 'dotnet format whitespace . --folder' inside the FTShirts folder and commit the changes."; exit 1; }
+
+  build-and-test:
+    name: Build and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: FTShirts
+
+    # PostgreSQL database used by the integration tests.
+    # The application creates the schema itself on startup (EF Core migrations, Lab 3 - point 6).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: server
+          POSTGRES_PASSWORD: server
+          POSTGRES_DB: ftshirts_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U server -d ftshirts_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      ConnectionStrings__FTShirtsConnection: 'Host=localhost;Port=5432;Database=ftshirts_db;Username=server;Password=server'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore FTShirts.Web.slnx
+
+      - name: Build
+        run: dotnet build FTShirts.Web.slnx --no-restore --configuration Release
+
+      - name: Test (with code coverage)
+        run: >-
+          dotnet test --solution FTShirts.Web.slnx --no-build --configuration Release
+          --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+
+      - name: Coverage report and threshold
+        run: |
+          report=$(find . -name 'coverage.cobertura.xml' -path '*TestResults*' | head -n 1)
+          if [ -z "$report" ]; then
+            echo "::error::No coverage report was produced."
+            exit 1
+          fi
+          echo "Coverage report: $report"
+          cp "$report" "$GITHUB_WORKSPACE/coverage.cobertura.xml"
+          python3 - "$report" <<'PY'
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(sys.argv[1]).getroot()
+          line = float(root.get("line-rate", 0)) * 100
+          branch = float(root.get("branch-rate", 0)) * 100
+          minimum = float(os.environ.get("MIN_LINE_COVERAGE", "0"))
+
+          rows = []
+          for package in root.iter("package"):
+              rows.append((package.get("name"), float(package.get("line-rate", 0)) * 100))
+
+          summary = [
+              "## Code coverage",
+              "",
+              "| Scope | Line coverage |",
+              "|---|---|",
+              f"| **Total** | **{line:.1f}%** |",
+          ]
+          summary += [f"| {name} | {rate:.1f}% |" for name, rate in rows]
+          summary += ["", f"Branch coverage: {branch:.1f}%", f"Required line coverage: {minimum:.0f}%"]
+          text = "\n".join(summary) + "\n"
+
+          print(text)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(text)
+
+          if line < minimum:
+              print(f"::error::Line coverage {line:.1f}% is below the required {minimum:.0f}%.")
+              sys.exit(1)
+          PY
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.cobertura.xml
+          if-no-files-found: ignore

@@ -59,7 +59,7 @@ namespace FTShirts.Web.Controllers
 
             return Ok();
         }
-        
+
         [HttpGet("active-count")]
         public IActionResult GetActiveCount()
         {

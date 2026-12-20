@@ -82,6 +82,6 @@ namespace FTShirts.Web.Services
             {
                 return _activeUsernames.Count;
             }
-        }   
+        }
     }
 }
