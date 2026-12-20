@@ -64,13 +64,13 @@ namespace FTShirts.Tests.Unit
         }
 
         [Fact]
-        public void EnsureUserActive_ExistingUser_CreatesShoppingCartOnce()
+        public async Task EnsureUserActiveAsync_ExistingUser_CreatesShoppingCartOnce()
         {
             _context.Users.Add(new User(_username, "secret"));
-            _context.SaveChanges();
+            await _context.SaveChangesAsync();
 
-            _userService.EnsureUserActive(_username);
-            _userService.EnsureUserActive(_username);
+            await _userService.EnsureUserActiveAsync(_username);
+            await _userService.EnsureUserActiveAsync(_username);
 
             int cartCount = _context.Set<ShoppingCart>().Count(c => c.Username == _username);
             Assert.Equal(1, cartCount);

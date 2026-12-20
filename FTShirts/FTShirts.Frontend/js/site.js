@@ -85,3 +85,8 @@ async function updateActiveUsersCount(apiUrl = API_URL) {
         console.error("Error fetching active users count:", err);
     }
 }
+
+// Escape text before putting it in innerHTML (prevents XSS)
+function escapeHtml(value) {
+    return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}

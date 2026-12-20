@@ -36,11 +36,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 credentials: 'include',
                 body: JSON.stringify(requestBody)
             })
-                .then(response => {
+                .then(async response => {
                     if (response.ok) {
                         window.location.href = "/catalogue/Index.html";
                     } else {
-                        throw new Error("Error publishing the shirt.");
+                        alert((await response.json()).message || "Error publishing the shirt.");
                     }
                 })
                 .catch(error => {

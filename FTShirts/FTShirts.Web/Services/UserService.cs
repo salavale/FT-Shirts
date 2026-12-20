@@ -40,18 +40,18 @@ namespace FTShirts.Web.Services
             return true;
         }
 
-        public void EnsureUserActive(string username)
+        public async Task EnsureUserActiveAsync(string username)
         {
             if (string.IsNullOrEmpty(username))
             {
                 return;
             }
 
-            var user = _context.Users.FirstOrDefault(u => u.Username == username);
-            if (user != null && _context.Set<ShoppingCart>().All(c => c.Username != username))
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Username == username);
+            if (user != null && await _context.Set<ShoppingCart>().AllAsync(c => c.Username != username))
             {
                 _context.Set<ShoppingCart>().Add(new ShoppingCart { Username = username });
-                _context.SaveChanges();
+                await _context.SaveChangesAsync();
             }
 
             if (user != null)

@@ -79,7 +79,7 @@ function loadCatalogue(url) {
 
                 tr.innerHTML = `
                 <td>${item.tShirt.id}</td>
-                <td>${item.tShirt.team}</td>
+                <td>${escapeHtml(item.tShirt.team)}</td>
                 <td>${item.tShirt.size}</td>
                 <td>${item.tShirt.isSecondHand ? "Yes" : "No"}</td>
                 <td>${originalPriceHtml}</td>
@@ -108,13 +108,13 @@ function addToCart(event, shirtId) {
         method: 'POST',
         credentials: 'include' 
     })
-        .then(response => {
+        .then(async response => {
             if (response.ok) {
                 alert("Shirt added to cart successfully!"); 
             } else if (response.status === 401) {
                 window.location.href = "/user/UserLogin.html";
             } else {
-                throw new Error("Error adding shirt to cart.");
+                alert((await response.json()).message);
             }
         })
         .catch(error => {

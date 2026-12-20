@@ -12,9 +12,10 @@ namespace FTShirts.Web.Models.CartModels
             Items.Add(item);
         }
 
-        public void RemoveItem(int shirtId)
+        public bool RemoveItem(int shirtId)
         {
-            Items.Remove(Items.FirstOrDefault(i => i.TShirt.Id == shirtId));
+            var item = Items.FirstOrDefault(i => i.TShirt.Id == shirtId);
+            return item != null && Items.Remove(item);
         }
 
         public decimal GetTotalPrice(bool member)

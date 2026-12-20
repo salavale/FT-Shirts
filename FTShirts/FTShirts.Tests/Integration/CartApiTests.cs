@@ -37,9 +37,11 @@ namespace FTShirts.Tests.Integration
                 Assert.Equal(HttpStatusCode.OK, add.StatusCode);
 
                 var cart = await client.GetFromJsonAsync<JsonElement>("/api/cart", Cancellation);
-                var items = cart.GetProperty("shoppingCart").GetProperty("items").EnumerateArray().ToList();
+                var items = cart.GetProperty("items").EnumerateArray().ToList();
                 var item = Assert.Single(items);
-                Assert.Equal(shirtId, item.GetProperty("tShirt").GetProperty("id").GetInt32());
+                Assert.Equal(shirtId, item.GetProperty("shirtId").GetInt32());
+                // The cart must never send the user's password
+                Assert.False(cart.TryGetProperty("password", out _));
             }
             finally
             {
@@ -56,7 +58,7 @@ namespace FTShirts.Tests.Integration
             });
 
             var cart = await client.GetFromJsonAsync<JsonElement>("/api/cart", Cancellation);
-            var items = cart.GetProperty("shoppingCart").GetProperty("items");
+            var items = cart.GetProperty("items");
 
             Assert.Equal(JsonValueKind.Array, items.ValueKind);
             Assert.Empty(items.EnumerateArray());

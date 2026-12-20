@@ -7,12 +7,12 @@ namespace FTShirts.Web.Services
 {
     public interface ICatalogueService
     {
-        IEnumerable<CatalogueItem> GetAllItemsAsync();
+        Task<List<CatalogueItem>> GetAllItemsAsync();
 
-        IEnumerable<CatalogueItem> SearchItemsAsync(string? team, bool? onlyOffer, IEnumerable<string>? tags, bool? memberLogged);
+        Task<List<CatalogueItem>> SearchItemsAsync(string? team, bool? onlyOffer, IEnumerable<string>? tags, bool? memberLogged);
 
-        CatalogueItem? GetItemByIdAsync(int id);
+        Task<CatalogueItem> GetItemByIdAsync(int id);
 
-        public void AddItemAsync(AddShirtRequest request);
+        Task<CatalogueItem> AddItemAsync(AddShirtRequest request);
     }
 }

@@ -1,6 +1,5 @@
 ﻿using FTShirts.Web.Data;
 using FTShirts.Web.enums;
-using FTShirts.Web.Exceptions;
 using FTShirts.Web.Models.CartModels;
 using FTShirts.Web.Models.CatalogueModels;
 using FTShirts.Web.Models.UserModels;
@@ -27,48 +26,47 @@ namespace FTShirts.Tests.Unit
         }
 
         [Fact]
-        public void AddItemToCart_ExistingShirt_AddsItToTheUsersCart()
+        public async Task AddItemToCart_ExistingShirt_AddsItToTheUsersCart()
         {
             SeedUserWithCart(_username, "secret");
             SeedCatalogueItem(2, "Boca Juniors", 45m, Offer.Yes, 20);
 
-            _cartService.AddItemToCartAsync(_username, 2);
+            await _cartService.AddItemToCartAsync(_username, 2);
 
-            var user = _cartService.GetCartForUserAsync(_username);
-            Assert.Equal(_username, user.Username);
-            var item = Assert.Single(user.ShoppingCart.Items);
-            Assert.NotNull(item.TShirt);
-            Assert.Equal(2, item.TShirt.Id);
+            var cart = await _cartService.GetCartForUserAsync(_username);
+            Assert.Equal(_username, cart.Username);
+            var item = Assert.Single(cart.Items);
+            Assert.Equal(2, item.ShirtId);
         }
 
         [Fact]
-        public void AddItemToCart_UnknownShirt_ThrowsAndLeavesTheCartEmpty()
+        public async Task AddItemToCart_UnknownShirt_LeavesTheCartEmpty()
         {
             SeedUserWithCart(_username, "secret");
 
-            Assert.Throws<CatalogueItemNotFoundException>(() => _cartService.AddItemToCartAsync(_username, 99));
+            await _cartService.AddItemToCartAsync(_username, 99);
 
-            var user = _cartService.GetCartForUserAsync(_username);
-            Assert.Empty(user.ShoppingCart.Items);
+            var cart = await _cartService.GetCartForUserAsync(_username);
+            Assert.Empty(cart.Items);
         }
 
         [Fact]
-        public void AddItemToCart_NoUsername_DoesNothing()
+        public async Task AddItemToCart_NoUsername_DoesNothing()
         {
             SeedCatalogueItem(2, "Boca Juniors", 45m, Offer.Yes, 20);
 
-            _cartService.AddItemToCartAsync("", 2);
+            await _cartService.AddItemToCartAsync("", 2);
 
-            Assert.Equal("dummy", _cartService.GetCartForUserAsync("").Username);
+            Assert.Null((await _cartService.GetCartForUserAsync("")).Username);
         }
 
         [Fact]
-        public void GetCartForUser_UserNotActive_ReturnsEmptyDummyUser()
+        public async Task GetCartForUser_UnknownUser_ReturnsEmptyCart()
         {
-            var user = _cartService.GetCartForUserAsync(_username);
+            var cart = await _cartService.GetCartForUserAsync(_username);
 
-            Assert.Equal("dummy", user.Username);
-            Assert.Empty(user.ShoppingCart.Items);
+            Assert.Null(cart.Username);
+            Assert.Empty(cart.Items);
         }
 
         private void SeedUserWithCart(string username, string password)
