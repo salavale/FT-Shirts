@@ -36,6 +36,9 @@ builder.Services.AddScoped<IUserService, UserService>();
 
 var app = builder.Build();
 
+// Lab 3 - point 6: Entity Framework migrations are applied automatically on startup.
+await app.ApplyMigrationsAsync();
+
 var cultureInfo = new CultureInfo("en-US");
 app.UseRequestLocalization(new RequestLocalizationOptions
 {
@@ -58,4 +61,4 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();
