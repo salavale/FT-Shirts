@@ -5,6 +5,9 @@ Project done by
 2. Alberto Lopez 
 3. Rodrigo Iniesta
 
+## Demo
+Demo of the web can be seen in the following video: https://youtu.be/MPDzRJ29t0s
+
 ## Database migrations
 The API applies any pending Entity Framework Core migrations automatically when it starts
 (`ApplyMigrationsAsync` in `Program.cs`), so a new or empty PostgreSQL database gets the full schema
