@@ -92,5 +92,25 @@ namespace FTShirts.Web.Controllers
 
             return Ok(profile);
         }
+
+        [HttpPost("changeCredentials")]
+        public async Task<IActionResult> ChangeCredentials([FromBody] LogChangeCredentials? newRequest)
+        {
+            if (newRequest is null)
+            {
+                return BadRequest(new { message = "Request body cannot be empty." });
+            }
+            bool success = await _userService.ChangePasswordAsync(newRequest.currentUsername, newRequest.currentPassword, newRequest.newPassword);
+
+            if (!success)
+            {
+                return Conflict(new
+                {
+                    message = $"Couldn't change the credentials of user '{newRequest.currentUsername}'. Try again"
+                });
+            }
+
+            return Ok();
+        }
     }
 }

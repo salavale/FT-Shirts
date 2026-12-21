@@ -104,5 +104,56 @@ namespace FTShirts.Web.Services
             bool isMember = user is Member;
             return new UserProfileResponse(user.Username, isMember);
         }
+
+        public async Task<bool> ChangeUsernameAsync(string currentUsername, string newUsername)
+        {
+            if (string.IsNullOrWhiteSpace(currentUsername) || string.IsNullOrWhiteSpace(newUsername))
+                return false;
+
+            newUsername = newUsername.Trim();
+            if (newUsername.Length < 3) //min length of a username is 3 chars
+                return false;
+
+            bool exists = _context.Users.Any(u => u.Username == newUsername);
+            if (exists) //dont let a username that already exists
+                return false;
+
+            var user = _context.Users
+                .Include(u => u.ShoppingCart)
+                .FirstOrDefault(u => u.Username == currentUsername);
+
+            if (user == null)
+                return false;
+
+            user.Username = newUsername;
+
+            if (user.ShoppingCart != null)
+            {
+                user.ShoppingCart.Username = newUsername;
+            }
+
+            _context.SaveChanges();
+            return true;
+        }
+
+        public async Task<bool> ChangePasswordAsync(string username, string currentPassword, string newPassword)
+        {
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(newPassword))
+                return false;
+
+            if (newPassword.Length < 4)
+                return false;
+
+            var user = _context.Users.FirstOrDefault(u => u.Username == username);
+            if (user == null)
+                return false;
+
+            if (user.Password != currentPassword)
+                return false;
+
+            user.Password = newPassword;
+            _context.SaveChanges();
+            return true;
+        }
     }
 }
