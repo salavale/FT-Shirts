@@ -9,6 +9,8 @@ namespace FTShirts.Web.Services
         Task EnsureUserActiveAsync(string username);
         int GetActiveUsersCount();
         Task<UserProfileResponse?> GetProfileAsync(string username);
+        Task<bool> ChangeUsernameAsync(string currentUsername, string newUsername);
+        Task<bool> ChangePasswordAsync(string username, string currentPassword, string newPassword);
         void LogOutUpdate(string username);
     }
 }
